@@ -101,6 +101,7 @@ export default function GlassSelect({ options, value, onChange, id, className = 
             backdrop-blur-2xl
             border shadow-2xl
             animate-slide-up
+            max-h-60 overflow-y-auto
             ${isLight
               ? 'bg-[rgba(240,235,250,0.92)] border-black/10 shadow-black/15'
               : 'bg-[rgba(20,15,50,0.88)] border-white/15 shadow-black/40'

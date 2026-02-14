@@ -215,9 +215,8 @@ function LandingLayout({ roles, onInteract }: { roles: Record<SemanticRole, stri
 }
 
 function DashboardLayout({ roles, onInteract }: { roles: Record<SemanticRole, string>, onInteract: (a: string) => void }) {
-  // const contrastPrimary = getContrastText(roles.primary); 
   return (
-    <div className="h-full w-full flex font-sans transition-colors duration-500 min-h-[400px]" style={{ backgroundColor: chroma(roles.background).darken(0.1).hex() }}>
+    <div className="h-full w-full flex font-sans transition-colors duration-500 min-h-[400px] overflow-hidden" style={{ backgroundColor: chroma(roles.background).darken(0.1).hex() }}>
       {/* Sidebar */}
       <aside className="w-16 sm:w-64 flex flex-col p-4 transition-colors duration-500" style={{ backgroundColor: roles.primary }}>
         <div className="h-8 w-8 sm:w-8 rounded-lg bg-white/20 mb-8 self-center sm:self-start" />
@@ -234,7 +233,7 @@ function DashboardLayout({ roles, onInteract }: { roles: Record<SemanticRole, st
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 p-6 overflow-y-auto w-full">
+      <main className="flex-1 p-6 overflow-y-auto w-full min-h-0">
         {/* Header */}
         <header className="flex justify-between items-center mb-8">
           <div>
