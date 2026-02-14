@@ -34,43 +34,51 @@ export function generateScheme(baseHex: string, type: SchemeType, count: number 
   const s = base.get('hsl.s');
   const l = base.get('hsl.l');
 
+  // Helper to add slight random variation to S and L
+  const vary = (val: number, amount: number = 0.1) => Math.min(1, Math.max(0, val + (Math.random() - 0.5) * amount));
+  
+  // Helper to add random hue offset
+  const hueShift = (baseH: number, offset: number) => (baseH + offset + (Math.random() - 0.5) * 10) % 360;
+
   switch (type) {
     case 'complementary': {
       const colors = [baseHex, chroma.hsl((h + 180) % 360, s, l).hex()];
       while (colors.length < count) {
-        const offset = (colors.length) * 30;
-        colors.push(chroma.hsl((h + offset) % 360, s, Math.min(1, l + (colors.length % 2 === 0 ? 0.1 : -0.1))).hex());
+        const offset = (colors.length) * 30 + (Math.random() * 20 - 10);
+        colors.push(chroma.hsl((h + offset) % 360, vary(s), vary(l)).hex());
       }
       return colors.slice(0, count);
     }
     case 'analogous': {
-      const step = 30;
+      // Random step between 25 and 45
+      const step = 25 + Math.random() * 20; 
       const colors: string[] = [];
       for (let i = 0; i < count; i++) {
-        const angle = h + (i - Math.floor(count / 2)) * step;
-        colors.push(chroma.hsl(((angle % 360) + 360) % 360, s, l).hex());
+        // Center the spread around the base hue
+        const angle = h + (i - Math.floor(count / 2)) * step + (Math.random() * 10 - 5);
+        colors.push(chroma.hsl(((angle % 360) + 360) % 360, vary(s, 0.15), vary(l, 0.15)).hex());
       }
       return colors;
     }
     case 'triadic': {
       const colors = [
         baseHex,
-        chroma.hsl((h + 120) % 360, s, l).hex(),
-        chroma.hsl((h + 240) % 360, s, l).hex(),
+        chroma.hsl(hueShift(h, 120), vary(s), vary(l)).hex(),
+        chroma.hsl(hueShift(h, 240), vary(s), vary(l)).hex(),
       ];
       while (colors.length < count) {
         const idx = colors.length % 3;
         const bh = chroma(colors[idx]).get('hsl.h') || 0;
-        colors.push(chroma.hsl(bh, s, Math.min(1, l + 0.15 * Math.ceil(colors.length / 3))).hex());
+        colors.push(chroma.hsl(bh, vary(s), Math.min(1, l + 0.15 * Math.ceil(colors.length / 3))).hex());
       }
       return colors.slice(0, count);
     }
     case 'tetradic': {
       const colors = [
         baseHex,
-        chroma.hsl((h + 90) % 360, s, l).hex(),
-        chroma.hsl((h + 180) % 360, s, l).hex(),
-        chroma.hsl((h + 270) % 360, s, l).hex(),
+        chroma.hsl(hueShift(h, 90), vary(s), vary(l)).hex(),
+        chroma.hsl(hueShift(h, 180), vary(s), vary(l)).hex(),
+        chroma.hsl(hueShift(h, 270), vary(s), vary(l)).hex(),
       ];
       while (colors.length < count) {
         const idx = colors.length % 4;
@@ -81,21 +89,23 @@ export function generateScheme(baseHex: string, type: SchemeType, count: number 
     }
     case 'monochromatic': {
       const colors: string[] = [];
+      // Add a slight hue shift even for monochromatic to make it more interesting
+      const baseHueShift = (Math.random() - 0.5) * 5; 
       for (let i = 0; i < count; i++) {
-        const lightness = 0.15 + (i / (count - 1)) * 0.7;
-        colors.push(chroma.hsl(h, s, lightness).hex());
+        const lightness = 0.15 + (i / (count - 1)) * 0.7 + (Math.random() * 0.1 - 0.05);
+        colors.push(chroma.hsl((h + baseHueShift) % 360, vary(s, 0.1), Math.min(1, Math.max(0, lightness))).hex());
       }
       return colors;
     }
     case 'split-complementary': {
       const colors = [
         baseHex,
-        chroma.hsl((h + 150) % 360, s, l).hex(),
-        chroma.hsl((h + 210) % 360, s, l).hex(),
+        chroma.hsl(hueShift(h, 150), vary(s), vary(l)).hex(),
+        chroma.hsl(hueShift(h, 210), vary(s), vary(l)).hex(),
       ];
       while (colors.length < count) {
-        const offset = (colors.length - 3) * 25 + 30;
-        colors.push(chroma.hsl((h + offset) % 360, s, Math.min(1, l + 0.12)).hex());
+        const offset = (colors.length - 3) * 25 + 30 + (Math.random() * 10);
+        colors.push(chroma.hsl((h + offset) % 360, vary(s), Math.min(1, l + 0.12)).hex());
       }
       return colors.slice(0, count);
     }

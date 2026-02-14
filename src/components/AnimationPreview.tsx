@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { usePalette } from '../contexts/PaletteContext';
 import { Play, Pause, RotateCcw } from 'lucide-react';
 
@@ -15,39 +15,76 @@ export default function AnimationPreview({ onCopy }: Props) {
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1000);
   const [animType, setAnimType] = useState<AnimationType>('cycle');
-  const [frame, setFrame] = useState(0);
-
-  useEffect(() => {
-    if (!playing) return;
-    const timer = setInterval(() => {
-      setFrame(f => f + 1);
-    }, speed);
-    return () => clearInterval(timer);
-  }, [playing, speed]);
 
   const handleReset = () => {
-    setFrame(0);
     setPlaying(false);
   };
 
-  const copyCSSAnimation = () => {
-    let css = '';
-    if (animType === 'cycle') {
-      const steps = hexColors.map((c, i) => `  ${Math.round((i / hexColors.length) * 100)}% { background-color: ${c}; }`).join('\n');
-      css = `@keyframes paletteColorCycle {\n${steps}\n  100% { background-color: ${hexColors[0]}; }\n}\n\n.animated-element {\n  animation: paletteColorCycle ${(hexColors.length * speed) / 1000}s linear infinite;\n}`;
-    } else if (animType === 'pulse') {
-      css = `@keyframes palettePulse {\n  0%, 100% { transform: scale(1); opacity: 1; }\n  50% { transform: scale(1.05); opacity: 0.8; }\n}\n\n.pulse-element {\n  animation: palettePulse ${speed / 1000}s ease-in-out infinite;\n}`;
-    } else if (animType === 'wave') {
-      const delays = hexColors.map((_, i) => `  .wave-item:nth-child(${i + 1}) { animation-delay: ${i * 0.15}s; }`).join('\n');
-      css = `@keyframes paletteWave {\n  0%, 100% { transform: translateY(0); }\n  50% { transform: translateY(-20px); }\n}\n\n.wave-item {\n  animation: paletteWave ${speed / 1000}s ease-in-out infinite;\n}\n\n${delays}`;
-    } else {
-      css = `@keyframes paletteFade {\n  0% { opacity: 0; }\n  50% { opacity: 1; }\n  100% { opacity: 0; }\n}\n\n.fade-element {\n  animation: paletteFade ${speed / 1000}s ease-in-out infinite;\n}`;
+  // Generate CSS Keyframes and Classes based on current state
+  const animationStyles = useMemo(() => {
+    const duration = speed / 1000;
+    let keyframes = '';
+    let className = '';
+
+    switch (animType) {
+      case 'cycle':
+        const steps = hexColors.map((c, i) => `  ${Math.round((i / hexColors.length) * 100)}% { background-color: ${c}; }`).join('\n');
+        keyframes = `@keyframes paletteColorCycle {
+${steps}
+  100% { background-color: ${hexColors[0]}; }
+}`;
+        className = `animation: paletteColorCycle ${hexColors.length * duration}s linear infinite;`;
+        break;
+      
+      case 'pulse':
+        keyframes = `@keyframes palettePulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.05); opacity: 0.8; }
+}`;
+        className = `animation: palettePulse ${duration}s ease-in-out infinite;`;
+        break;
+
+      case 'wave':
+        keyframes = `@keyframes paletteWave {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-20px); }
+}`;
+        className = `animation: paletteWave ${duration}s ease-in-out infinite;`;
+        break;
+
+      case 'fade':
+        keyframes = `@keyframes paletteFade {
+  0% { opacity: 0; }
+  50% { opacity: 1; }
+  100% { opacity: 0; }
+}`;
+        className = `animation: paletteFade ${duration}s ease-in-out infinite;`;
+        break;
     }
+
+    return { keyframes, className };
+  }, [hexColors, animType, speed]);
+
+  const copyCSSAnimation = () => {
+    let css = animationStyles.keyframes;
+    
+    if (animType === 'wave') {
+       const delays = hexColors.map((_, i) => `  .wave-item:nth-child(${i + 1}) { animation-delay: ${i * 0.15}s; }`).join('\n');
+       css += `\n\n.wave-item {\n  ${animationStyles.className}\n}\n\n${delays}`;
+    } else if (animType === 'cycle') {
+       css += `\n\n.animated-element {\n  ${animationStyles.className}\n}`;
+    } else {
+       css += `\n\n.${animType}-element {\n  ${animationStyles.className}\n}`;
+    }
+    
     onCopy(css);
   };
 
   return (
     <section className="space-y-6 mx-4" aria-label="Animation Preview">
+      {/* Inject dynamic styles */}
+      <style>{animationStyles.keyframes}</style>
+
       <div className="glass-card p-6">
         <h2 className="text-lg font-bold mb-1">Animation Preview</h2>
         <p className="text-sm opacity-60 mb-6">Preview how your palette colors animate together</p>
@@ -75,7 +112,7 @@ export default function AnimationPreview({ onCopy }: Props) {
           {(['cycle', 'pulse', 'wave', 'fade'] as AnimationType[]).map(type => (
             <button
               key={type}
-              onClick={() => setAnimType(type)}
+              onClick={() => { setAnimType(type); setPlaying(false); }}
               className={`px-4 py-2 rounded-xl text-sm font-medium transition-all cursor-pointer capitalize ${
                 animType === type ? 'bg-gradient-to-r from-violet-600/30 to-fuchsia-600/30 shadow-md' : 'glass-subtle hover:bg-white/10'
               }`}
@@ -106,14 +143,15 @@ export default function AnimationPreview({ onCopy }: Props) {
         <div className="space-y-6">
           {/* Cycle */}
           {animType === 'cycle' && (
-            <div className="rounded-2xl h-40 flex items-center justify-center shadow-lg transition-colors"
+            <div 
+              className="rounded-2xl h-40 flex items-center justify-center shadow-lg transition-colors"
               style={{
-                backgroundColor: hexColors[frame % hexColors.length],
-                transitionDuration: `${speed}ms`,
+                backgroundColor: hexColors[0], // fallback
+                animation: playing ? `paletteColorCycle ${hexColors.length * (speed/1000)}s linear infinite` : 'none'
               }}
             >
               <span className="text-white/70 font-semibold text-lg drop-shadow-lg backdrop-blur-sm bg-black/20 px-4 py-2 rounded-xl">
-                Color {(frame % hexColors.length) + 1} of {hexColors.length}
+                Cycle Animation
               </span>
             </div>
           )}
@@ -127,8 +165,8 @@ export default function AnimationPreview({ onCopy }: Props) {
                   className="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl shadow-lg shrink-0"
                   style={{
                     backgroundColor: c,
-                    transform: `scale(${playing ? (frame % 2 === i % 2 ? 1.15 : 0.9) : 1})`,
-                    transition: `transform ${speed / 2}ms ease-in-out`,
+                    animation: playing ? `palettePulse ${speed/1000}s ease-in-out infinite` : 'none',
+                    animationDelay: playing ? `${i * 0.1}s` : '0s'
                   }}
                 />
               ))}
@@ -138,20 +176,18 @@ export default function AnimationPreview({ onCopy }: Props) {
           {/* Wave */}
           {animType === 'wave' && (
             <div className="flex justify-center items-end h-40 gap-1.5 sm:gap-3">
-              {hexColors.map((c, i) => {
-                const wavePhase = playing ? Math.sin((frame * 0.5 + i * 0.8)) : 0;
-                return (
-                  <div
-                    key={i}
-                    className="w-8 sm:w-14 rounded-t-2xl shadow-lg transition-all"
-                    style={{
-                      backgroundColor: c,
-                      height: `${60 + wavePhase * 40}px`,
-                      transitionDuration: `${speed / 3}ms`,
-                    }}
-                  />
-                );
-              })}
+              {hexColors.map((c, i) => (
+                <div
+                  key={i}
+                  className="w-8 sm:w-14 rounded-t-2xl shadow-lg transition-all"
+                  style={{
+                    backgroundColor: c,
+                    height: '60px',
+                    animation: playing ? `paletteWave ${speed/1000}s ease-in-out infinite` : 'none',
+                    animationDelay: playing ? `${i * 0.15}s` : '0s'
+                  }}
+                />
+              ))}
             </div>
           )}
 
@@ -164,8 +200,8 @@ export default function AnimationPreview({ onCopy }: Props) {
                   className="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl shadow-lg shrink-0"
                   style={{
                     backgroundColor: c,
-                    opacity: playing ? (frame % hexColors.length === i ? 1 : 0.2) : 1,
-                    transition: `opacity ${speed / 2}ms ease-in-out`,
+                    animation: playing ? `paletteFade ${speed/1000}s ease-in-out infinite` : 'none',
+                    animationDelay: playing ? `${i * 0.2}s` : '0s'
                   }}
                 />
               ))}
